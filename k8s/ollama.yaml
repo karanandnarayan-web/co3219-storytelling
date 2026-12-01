@@ -1,0 +1,48 @@
+# Local LLM (Ollama) running as a pod on character-node (CPU only, 2 vCPU / 4 GiB node).
+# Small model on purpose: llama3.2:1b (~1.3 GB). The model is pulled on first start and
+# cached on the node in /var/lib/ollama so restarts do not re-download it.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ollama, labels: {app: ollama}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # one pod at a time (shared hostPath, limited RAM)
+  selector: {matchLabels: {app: ollama}}
+  template:
+    metadata: {labels: {app: ollama}}
+    spec:
+      nodeSelector: {agent: character}
+      containers:
+        - name: ollama
+          image: ollama/ollama:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              ollama serve &
+              until ollama list >/dev/null 2>&1; do sleep 2; done
+              ollama pull llama3.2:1b
+              wait
+          env:
+            - {name: OLLAMA_MODELS, value: /models}
+            - {name: OLLAMA_KEEP_ALIVE, value: 30m}
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+          ports: [{containerPort: 11434}]
+          readinessProbe:
+            exec: {command: ["/bin/sh", "-c", "ollama list | grep -q llama3.2"]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            requests: {cpu: 500m, memory: 1536Mi}
+            limits: {memory: 2560Mi}
+          volumeMounts: [{name: models, mountPath: /models}]
+      volumes:
+        - name: models
+          hostPath: {path: /var/lib/ollama, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ollama}
+spec:
+  selector: {app: ollama}
+  ports: [{port: 11434, targetPort: 11434}]

@@ -1,0 +1,11 @@
+# Never commit secrets
+*.pem
+*.key
+id_*
+co3219_azure*
+kubeconfig*
+*.kubeconfig
+k3s.yaml
+node-token
+.env
+secrets.yaml
