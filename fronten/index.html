@@ -1,0 +1,109 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Multi-Agent Story Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 850px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f4f4f4;
+            color: #222;
+        }
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        button {
+            padding: 12px 22px;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+        #story {
+            white-space: pre-wrap;
+            background: white;
+            padding: 20px;
+            margin-top: 15px;
+            border-radius: 6px;
+        }
+        #message { margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <h1>Multi-Agent Story Generator</h1>
+
+    <h3>Enter your story idea</h3>
+    <textarea id="idea" placeholder="Describe your story idea..."></textarea>
+    <br>
+    <button id="generate" onclick="generateStory()">Generate Story</button>
+
+    <p id="message" role="status">Loading latest story...</p>
+    <h2 id="heading">Latest Story</h2>
+    <div id="story">Loading...</div>
+
+    <script>
+        async function loadLatest() {
+            const message = document.getElementById("message");
+            const output = document.getElementById("story");
+
+            try {
+                const response = await fetch("/stories/latest");
+                if (!response.ok) throw new Error("No saved story found.");
+
+                const data = await response.json();
+                output.textContent = data.content || data.story || data.draft || "";
+                message.textContent = "Latest story loaded. Version: " + data.version;
+            } catch (error) {
+                output.textContent = "No story available yet.";
+                message.textContent = error.message;
+            }
+        }
+
+        async function generateStory() {
+            const idea = document.getElementById("idea").value.trim();
+            const button = document.getElementById("generate");
+            const message = document.getElementById("message");
+            const output = document.getElementById("story");
+
+            if (!idea) {
+                message.textContent = "Please enter a story idea.";
+                return;
+            }
+
+            button.disabled = true;
+            message.textContent = "Generating your story. Please wait...";
+            output.textContent = "";
+
+            try {
+                const response = await fetch("/generate-story", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ idea: idea })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.detail || "Story generation failed.");
+                }
+
+                output.textContent = data.story || data.content || "";
+                message.textContent =
+                    "Generation " + data.job_status +
+                    " — Story " + data.story_id +
+                    " — Version " + data.version;
+            } catch (error) {
+                message.textContent = "Error: " + error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        loadLatest();
+    </script>
+</body>
+</html>
