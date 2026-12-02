@@ -1,0 +1,45 @@
+
+from backend.models.story import Story
+
+
+def create_story(db, idea):
+    story = Story(idea=idea, status="in_progress")
+
+    db.add(story)
+    db.commit()
+    db.refresh(story)
+
+    return story
+
+
+def get_story(db, story_id):
+    return db.query(Story).filter(Story.id == story_id).first()
+
+
+def update_story(db, story_id, **updates):
+    story = (
+        db.query(Story)
+        .filter(Story.id == story_id)
+        .with_for_update()
+        .first()
+    )
+
+    if story is None:
+        return None
+
+    allowed_fields = [
+        "outline",
+        "characters",
+        "draft",
+        "content",
+        "status"
+    ]
+
+    for field, value in updates.items():
+        if field in allowed_fields:
+            setattr(story, field, value)
+
+    db.commit()
+    db.refresh(story)
+
+    return story
